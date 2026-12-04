@@ -27,23 +27,11 @@ See [Operations](Operations) for `startup.ini` and service control, and [Config-
 > [!NOTE]
 > The order you configure sections in is **not** the order a live request passes through them. This is setup order:
 
-<table>
-  <tr>
-    <td align="center" width="44%"><strong><a href="Config-Network-Settings">1. Network settings</a></strong><br/><sub>where vxsure listens</sub></td>
-    <td align="center" width="12%"><strong>&rarr;</strong></td>
-    <td align="center" width="44%"><strong><a href="Config-Access-Restrictions">2. Access restrictions</a></strong><br/><sub>who may connect, login if required,<br/>HTTP vs HTTPS rights</sub></td>
-  </tr>
-  <tr>
-    <td></td>
-    <td></td>
-    <td align="center"><strong>&darr;</strong></td>
-  </tr>
-  <tr>
-    <td align="center"><strong><a href="Configuration">4. Everything else</a></strong><br/><sub><a href="Config-HTTPS-Inspection">HTTPS Inspection</a>, <a href="HTTPS-Inspection-and-Security">scanners</a>,<br/><a href="Filtering-and-Privacy">cookie/header filters</a>, <a href="Config-Caching">Caching</a></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong><a href="Config-Access-Profiles">3. Access Profiles</a></strong><br/><sub>which sites and content to allow</sub></td>
-  </tr>
-</table>
+<p align="center">
+<a href="Config-Network-Settings"><img src="images/tiles/setup-1-network.svg" alt="1. Network settings"></a><img src="images/tiles/arr-r-60.svg" alt=""><a href="Config-Access-Restrictions"><img src="images/tiles/setup-2-access.svg" alt="2. Access restrictions"></a><br/>
+<img src="images/tiles/spacer-390.svg" alt=""><img src="images/tiles/arr-d-330.svg" alt=""><br/>
+<a href="Configuration"><img src="images/tiles/setup-4-everything.svg" alt="4. Everything else"></a><img src="images/tiles/arr-l-60.svg" alt=""><a href="Config-Access-Profiles"><img src="images/tiles/setup-3-profiles.svg" alt="3. Access Profiles"></a>
+</p>
 
 <a name="pipeline" />
 
@@ -62,64 +50,22 @@ Section names below are Web UI titles, in the order vxsure calls them. A request
 
 ### Call chain 1: Web UI request (`vxsure.cfg`)
 
-<table>
-  <tr>
-    <td align="center"><strong><a href="Config-Network-Settings">1. Network settings</a></strong><br/><sub>Accept TCP connection</sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong><a href="Config-System-Configuration">2&ndash;3. Headers &amp; Config</a></strong><br/><sub>Read headers; timeouts</sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>4. Host check (Web UI)</strong><br/><sub>Recognizes <code>vxsure.cfg</code></sub><br/><sub><em>Unsafe &rarr; STOP (<a href="Config-Templates">Templates</a>)</em></sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>5. Labelling skipped</strong><br/><sub>Time, App Sig, Req Types,<br/>Categorize, SSqore skipped</sub></td>
-  </tr>
-  <tr>
-    <td></td><td></td><td></td><td></td><td></td><td></td>
-    <td align="center"><strong>&darr;</strong></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>13. Console served</strong><br/><sub><a href="Config-Access-Restrictions">Access restrictions</a> gates;<br/>content policy skipped<br/><em>STOP: Console Served</em></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong><a href="Config-Access-Profiles">12. Access Profiles (3)</a></strong><br/><sub>Pre-fork evaluation</sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>9&ndash;11. Limits &amp; Req-Modify</strong><br/><sub><a href="Config-Speed-Limits">Speed Limits</a>, <a href="Config-Content-Modifier">Content mod</a>,<br/><a href="Config-External-Applications">External</a>, <a href="Config-ICAP">ICAP</a><br/><em>Module answers &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>6&ndash;8. Profiles &amp; Auth</strong><br/><sub><a href="Config-Access-Profiles">Profiles (1)</a> &rarr; <a href="Access-and-Authentication">Auth</a> &rarr; <a href="Config-Access-Profiles">Profiles (2)</a></sub></td>
-  </tr>
-</table>
+<p align="center">
+<a href="Config-Network-Settings"><img src="images/tiles/webui-1-network.svg" alt="1. Network settings"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Config-System-Configuration"><img src="images/tiles/webui-2-headers.svg" alt="2-3. Headers and Config"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Config-Templates"><img src="images/tiles/webui-3-host.svg" alt="4-5. Host Check and Skip"></a><br/>
+<img src="images/tiles/spacer-536.svg" alt=""><img src="images/tiles/arr-d-224.svg" alt=""><br/>
+<a href="Config-Access-Restrictions"><img src="images/tiles/webui-6-console.svg" alt="13. Console Served"></a><img src="images/tiles/arr-l-44.svg" alt=""><a href="Filtering-and-Privacy"><img src="images/tiles/webui-5-modify.svg" alt="9-12. Limits and Modify"></a><img src="images/tiles/arr-l-44.svg" alt=""><a href="Access-and-Authentication"><img src="images/tiles/webui-4-auth.svg" alt="6-8. Profiles and Auth"></a>
+</p>
 
 When the host check (step 4) recognizes `vxsure.cfg`, vxsure skips all five labelling stages (Time Profiler, Application Signatures, Request Types, Categorize Web-Sites, SSqore) and serves the administration console at step 13. **Access Profiles content policy never applies to the console** — even if [Access Profiles](Config-Access-Profiles) computed a Deny verdict, it is never enforced on this path so a mistaken rule can never lock you out. Who may reach the console *at all* is governed by [Access restrictions](Config-Access-Restrictions) (use its Interface / IP Address fields to restrict console access to a management network), and [Header filter](Config-Header-Filter) is bypassed for the console as well.
 
 ### Call chain 2: HTTPS (`CONNECT`) — opaque vs. decrypted
 
-<table>
-  <tr>
-    <td align="center"><strong><a href="Config-Network-Settings">1. Network settings</a></strong><br/><sub>Accept TCP connection</sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong><a href="Config-System-Configuration">2&ndash;3. Headers &amp; Config</a></strong><br/><sub>Read CONNECT; port range</sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>4. Host check</strong><br/><sub>Unsafe or malformed?</sub><br/><sub><em>Unsafe &rarr; STOP (<a href="Config-Templates">Templates</a>)</em></sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>5. Labelling</strong><br/><sub><a href="Config-Time-Profiler">Time</a>, <a href="Config-Application-Signatures">App Sig</a>, <a href="Config-Request-Types">Req Types</a>,<br/><a href="Config-Categorize-Web-Sites">Categorize</a>, <a href="Config-SSqore">SSqore</a></sub></td>
-  </tr>
-  <tr>
-    <td></td><td></td><td></td><td></td><td></td><td></td>
-    <td align="center"><strong>&darr;</strong></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>13. <a href="Config-HTTPS-Inspection">CONNECT &amp; TLS</a></strong><br/><sub><a href="Config-Access-Restrictions">CONNECT right</a> + port range<br/><em>No right / port &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong><a href="Config-Access-Profiles">12. Access Profiles (3)</a></strong><br/><sub>Pre-fork evaluation</sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>9&ndash;11. Limits &amp; Req-Modify</strong><br/><sub><a href="Config-Speed-Limits">Speed Limits</a>, <a href="Config-Content-Modifier">Content mod</a>,<br/><a href="Config-External-Applications">External</a>, <a href="Config-ICAP">ICAP</a><br/><em>Module answers &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>6&ndash;8. Profiles &amp; Auth</strong><br/><sub><a href="Config-Access-Profiles">Profiles (1)</a> &rarr; <a href="Access-and-Authentication">Auth</a> &rarr; <a href="Config-Access-Profiles">Profiles (2)</a></sub></td>
-  </tr>
-  <tr>
-    <td colspan="3" align="center"><strong>Stay opaque:</strong> Raw byte relay (no content inspection) &rarr; <em>STOP</em></td>
-    <td></td>
-    <td colspan="3" align="center"><strong>Decrypt:</strong> TLS unwrapped &rarr; enters <a href="#call-chain-3-http-request-and-decrypted-https--request--fetch">Call chain 3 (HTTP Request)</a> from Step 2</td>
-  </tr>
-</table>
+<p align="center">
+<a href="Config-Network-Settings"><img src="images/tiles/https-1-network.svg" alt="1. Network settings"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Config-System-Configuration"><img src="images/tiles/https-2-headers.svg" alt="2-3. Headers and Config"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Policies-and-Profiles"><img src="images/tiles/https-3-label.svg" alt="4-5. Host and Labelling"></a><br/>
+<img src="images/tiles/spacer-536.svg" alt=""><img src="images/tiles/arr-d-224.svg" alt=""><br/>
+<a href="Config-HTTPS-Inspection"><img src="images/tiles/https-6-tls.svg" alt="13. CONNECT and TLS"></a><img src="images/tiles/arr-l-44.svg" alt=""><a href="Filtering-and-Privacy"><img src="images/tiles/https-5-modify.svg" alt="9-12. Limits and Modify"></a><img src="images/tiles/arr-l-44.svg" alt=""><a href="Access-and-Authentication"><img src="images/tiles/https-4-auth.svg" alt="6-8. Profiles and Auth"></a><br/>
+<img src="images/tiles/https-opaque.svg" alt="Stay opaque: raw byte relay"><img src="images/tiles/spacer-44.svg" alt=""><a href="#call-chain-3-http-request-and-decrypted-https--request--fetch"><img src="images/tiles/https-decrypt.svg" alt="Decrypt: enters Call chain 3"></a>
+</p>
 
 For an HTTPS `CONNECT` request, [Access restrictions](Config-Access-Restrictions) must grant the **CONNECT requests** right, and [System configuration](Config-System-Configuration) checks that the target port is within the permitted CONNECT port range. [HTTPS Inspection](Config-HTTPS-Inspection) then decides between two outcomes:
 - **Decrypt:** TLS is unwrapped and the inner HTTP request enters **Call chain 3 (HTTP request)** from step 2, where Access Profiles, filters, and scanners all apply.
@@ -127,30 +73,13 @@ For an HTTPS `CONNECT` request, [Access restrictions](Config-Access-Restrictions
 
 ### Call chain 3: HTTP request (and decrypted HTTPS) — request & fetch
 
-<table>
-  <tr>
-    <td align="center"><strong>1&ndash;5. Entry &amp; Labelling</strong><br/><sub><a href="Config-Network-Settings">Network</a>, <a href="Config-System-Configuration">Config</a>, Host check,<br/><a href="Config-Time-Profiler">Time</a>, <a href="Config-Application-Signatures">App</a>, <a href="Config-Request-Types">Req</a>, <a href="Config-Categorize-Web-Sites">Cat</a>, <a href="Config-SSqore">SSqore</a><br/><em>Unsafe &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>6&ndash;12. Auth &amp; Req-Modify</strong><br/><sub><a href="Config-Access-Profiles">Profiles (1&ndash;3)</a>, <a href="Access-and-Authentication">Auth</a>, <a href="Config-Speed-Limits">Limits</a>,<br/><a href="Config-Content-Modifier">Content mod</a> / <a href="Config-External-Applications">Ext</a> / <a href="Config-ICAP">ICAP</a><br/><em>Module answers &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>13. HTTP &amp; <a href="Config-Redirect">Redirect</a></strong><br/><sub><a href="Config-Access-Restrictions">HTTP/Proxy/Transp right</a>;<br/>Redirect match?<br/><em>No right / 302 &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&rarr;</strong></td>
-    <td align="center"><strong>14. Upload Scan</strong><br/><sub>If upload: <a href="Config-Application-Signatures">App</a>/<a href="Config-Request-Types">Req</a>/<a href="Config-Access-Profiles">Profiles</a>,<br/><a href="Config-Clam-Antivirus">ClamAV</a>, <a href="Config-SqScan">SqScan</a>, <a href="Config-Image-Analyzer">Img</a>, <a href="Config-DLP">DLP</a><br/><em>Match &rarr; STOP</em></sub></td>
-  </tr>
-  <tr>
-    <td></td><td></td><td></td><td></td><td></td><td></td>
-    <td align="center"><strong>&darr;</strong></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>20. Fetch Response</strong><br/><sub>Pooled/new connection,<br/>retry up to 3&times;</sub><br/><sub><em>Response &rarr; <a href="#buffering">Call chain 4</a></em></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>19. Outgoing Headers</strong><br/><sub><a href="Config-Header-Filter">Header</a>, <a href="Config-Cookie-Filter">Cookie</a>,<br/><a href="Config-Elevated-Privacy">Elevated Privacy</a>, <a href="Config-Content-Modifier">Rewrite</a></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>16&ndash;18. <a href="Config-DNS-Blacklist">DNSBL</a> &amp; <a href="Config-Proxy-Chain">Chain</a></strong><br/><sub>DNS Blacklist, loop check,<br/>Proxy chain (HTTP path)<br/><em>DNSBL Block &rarr; STOP</em></sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong><a href="Config-Caching">15. Caching</a></strong><br/><sub>Serve from local copy<br/>if available</sub><br/><sub><em>Cache hit &rarr; <a href="#buffering">Call chain 4</a></em></sub></td>
-  </tr>
-</table>
+<p align="center">
+<a href="Policies-and-Profiles"><img src="images/tiles/http-1-entry.svg" alt="1-5. Entry and Labelling"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Access-and-Authentication"><img src="images/tiles/http-2-auth.svg" alt="6-12. Auth and Req-Modify"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Config-Redirect"><img src="images/tiles/http-3-rights.svg" alt="13. HTTP and Redirect"></a><br/>
+<img src="images/tiles/spacer-536.svg" alt=""><img src="images/tiles/arr-d-224.svg" alt=""><br/>
+<a href="Config-Proxy-Chain"><img src="images/tiles/http-6-dnsbl.svg" alt="16-18. DNSBL and Chain"></a><img src="images/tiles/arr-l-44.svg" alt=""><a href="Config-Caching"><img src="images/tiles/http-5-cache.svg" alt="15. Caching"></a><img src="images/tiles/arr-l-44.svg" alt=""><a href="HTTPS-Inspection-and-Security"><img src="images/tiles/http-4-upload.svg" alt="14. Upload Scan"></a><br/>
+<img src="images/tiles/arr-d-224.svg" alt=""><img src="images/tiles/spacer-536.svg" alt=""><br/>
+<a href="Filtering-and-Privacy"><img src="images/tiles/http-7-headers.svg" alt="19. Outgoing Headers"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="#buffering"><img src="images/tiles/http-8-fetch.svg" alt="20. Fetch Response"></a><img src="images/tiles/spacer-268.svg" alt="">
+</p>
 
 An ordinary HTTP request (or a decrypted HTTPS request) runs through all five labelling stages (step 5), three [Access Profiles](Config-Access-Profiles) evaluations interleaved with [Authentication](Access-and-Authentication) and Request-Modify (steps 6–12), and HTTP / Proxy / Transparent rights plus [Redirect](Config-Redirect) (step 13). If the request carries an upload body, step 14 inspects it before contacting the destination ([DLP](Config-DLP) runs on uploads only). [Caching](Config-Caching) (step 15) serves a local copy if available (jumping straight to **Call chain 4**); otherwise [DNS Blacklist](Config-DNS-Blacklist), proxy-loop check, [Proxy chain](Config-Proxy-Chain), outgoing request headers (step 19), and pooled/retried fetch (step 20) run before **Call chain 4**. *(FTP follows a shorter tail: directory listings receive no scanning or Access Profiles checks, and downloaded files only pass through antivirus if buffered.)*
 
@@ -162,37 +91,19 @@ Whether the response body gets inspected at all depends on the compression/buffe
 
 #### Buffered response (full inspection)
 
-<table>
-  <tr>
-    <td align="center" width="44%"><strong>21&ndash;24. Response Headers</strong><br/><sub><a href="Config-Response-Types">Response Types</a>, <a href="Config-Access-Profiles">Access Profiles</a>,<br/><a href="Config-Redirect">Redirect (301/302)</a>, <a href="Config-Prefetching">Prefetching</a></sub></td>
-    <td align="center" width="12%"><strong>&rarr;</strong></td>
-    <td align="center" width="44%"><strong>25a. Real Content Check</strong><br/><sub><a href="Config-Response-Types">Response Types</a> &amp; <a href="Config-Access-Profiles">Access Profiles</a><br/>re-checked on downloaded body</sub></td>
-  </tr>
-  <tr>
-    <td></td>
-    <td></td>
-    <td align="center"><strong>&darr;</strong></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>26. Deliver &amp; <a href="Logging-and-Diagnostics">Log</a></strong><br/><sub>Response sent to client<br/>and request logged</sub></td>
-    <td align="center"><strong>&larr;</strong></td>
-    <td align="center"><strong>25b. Full Body Scanners</strong><br/><sub><a href="Config-SqScan">SqScan</a>, <a href="Config-Clam-Antivirus">ClamAV</a>, <a href="Config-Image-Analyzer">Image analyzer</a>,<br/><a href="Config-Text-Analyzer">Text analyzer</a>, <a href="Config-ICAP">ICAP</a>, <a href="Config-External-Applications">External apps</a><br/><em>Match &rarr; STOP (<a href="Config-Templates">Templates</a>)</em></sub></td>
-  </tr>
-</table>
+<p align="center">
+<a href="Config-Response-Types"><img src="images/tiles/resp-b-1-headers.svg" alt="21-24. Response Headers"></a><img src="images/tiles/arr-r-60.svg" alt=""><a href="Policies-and-Profiles"><img src="images/tiles/resp-b-2-check.svg" alt="25a. Real Content Check"></a><br/>
+<img src="images/tiles/spacer-390.svg" alt=""><img src="images/tiles/arr-d-330.svg" alt=""><br/>
+<a href="Logging-and-Diagnostics"><img src="images/tiles/resp-b-4-log.svg" alt="26. Deliver and Log"></a><img src="images/tiles/arr-l-60.svg" alt=""><a href="HTTPS-Inspection-and-Security"><img src="images/tiles/resp-b-3-scan.svg" alt="25b. Full Body Scanners"></a>
+</p>
 
 When the response is fully downloaded first, [Response Types](Config-Response-Types) and [Access Profiles](Config-Access-Profiles) are both re-checked against the real, downloaded content type, and then [SqScan](Config-SqScan), [Clam antivirus](Config-Clam-Antivirus), [Image analyzer](Config-Image-Analyzer), [Text analyzer](Config-Text-Analyzer) (which adds up scores across every matching rule rather than stopping at the first), [ICAP](Config-ICAP), and [External applications](Config-External-Applications) all inspect the actual body. A match on any of these stops the request with a block page; otherwise the response is sent to the client and logged.
 
 #### Streamed response (no body scanning)
 
-<table>
-  <tr>
-    <td align="center" width="30%"><strong>21&ndash;24. Response Headers</strong><br/><sub><a href="Config-Response-Types">Response Types</a>, <a href="Config-Access-Profiles">Access Profiles</a>,<br/><a href="Config-Redirect">Redirect (301/302)</a>, <a href="Config-Prefetching">Prefetching</a></sub></td>
-    <td align="center" width="5%"><strong>&rarr;</strong></td>
-    <td align="center" width="30%"><strong>25. Basic Profiles Only</strong><br/><sub><a href="Config-Access-Profiles">Access Profiles</a> basic check only;<br/>no AV, Image, Text, or ICAP scan</sub></td>
-    <td align="center" width="5%"><strong>&rarr;</strong></td>
-    <td align="center" width="30%"><strong>26. Deliver &amp; <a href="Logging-and-Diagnostics">Log</a></strong><br/><sub>Streamed to client<br/>and request logged</sub></td>
-  </tr>
-</table>
+<p align="center">
+<a href="Config-Response-Types"><img src="images/tiles/resp-s-1-headers.svg" alt="21-24. Response Headers"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Config-Access-Profiles"><img src="images/tiles/resp-s-2-basic.svg" alt="25. Basic Profiles Only"></a><img src="images/tiles/arr-r-44.svg" alt=""><a href="Logging-and-Diagnostics"><img src="images/tiles/resp-s-3-log.svg" alt="26. Deliver and Log"></a>
+</p>
 
 When the response is streamed rather than buffered, only a basic [Access Profiles](Config-Access-Profiles) check runs against it — nothing else inspects the body: no antivirus, no image analysis, no text/ICAP scan. If a large file downloads without ever being scanned, check whether it was streamed rather than buffered — this is expected behaviour for streamed responses, not a scanning failure.
 
