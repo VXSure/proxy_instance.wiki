@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" role="img" aria-label="VxSure Request Pipeline: 4-row serpentine flow">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1.5; }
+      .band { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .band-label { fill: #475569; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.4px; }
+      .box { fill: #0095d5; }
+      .box-fork { fill: #0284c7; }
+      .box-end { fill: #0f766e; }
+      .stop { fill: #dc2626; }
+      .loop { fill: #7c3aed; }
+      .title { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13.5px; font-weight: 700; text-anchor: middle; }
+      .sub { fill: #e8f7fd; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 400; text-anchor: middle; }
+      .stop-text { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; text-anchor: middle; }
+      .arrow { fill: #93c5fd; }
+      .arrow-red { fill: #fca5a5; }
+      .arrow-green { fill: #86efac; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="1" y="1" width="1118" height="698" rx="10" />
+
+  <!-- ROW 1: Left -> Right (Entry & Classification) -->
+  <rect class="box" x="20" y="20" width="230" height="86" rx="7" />
+  <text class="title" x="135" y="48">1. Network settings</text>
+  <text class="sub" x="135" y="70">Accept TCP connection</text>
+
+  <polygon class="arrow" points="256,57 278,57 278,50 294,63 278,76 278,69 256,69" />
+
+  <rect class="box" x="300" y="20" width="240" height="86" rx="7" />
+  <text class="title" x="420" y="44">2–3. Read headers &amp; Config</text>
+  <text class="sub" x="420" y="65">System config: timeouts,</text>
+  <text class="sub" x="420" y="82">CONNECT ports, buffering</text>
+
+  <polygon class="arrow" points="546,57 568,57 568,50 584,63 568,76 568,69 546,69" />
+
+  <rect class="box" x="590" y="20" width="220" height="86" rx="7" />
+  <text class="title" x="700" y="44">4. Host check</text>
+  <text class="sub" x="700" y="65">Unsafe / malformed?</text>
+  <text class="sub" x="700" y="82">Detect Web UI (vxsure.cfg)</text>
+  <rect class="stop" x="620" y="112" width="160" height="22" rx="4" />
+  <text class="stop-text" x="700" y="127">Unsafe → STOP: Templates</text>
+
+  <polygon class="arrow" points="816,57 838,57 838,50 854,63 838,76 838,69 816,69" />
+
+  <rect class="box" x="860" y="20" width="240" height="86" rx="7" />
+  <text class="title" x="980" y="42">5. Labelling</text>
+  <text class="sub" x="980" y="61">Time, App Sig, Req Types,</text>
+  <text class="sub" x="980" y="77">Categorize, SSqore</text>
+  <text class="sub" x="980" y="94">(skipped for Web UI)</text>
+
+  <!-- Down Arrow Row 1 -> Row 2 -->
+  <polygon class="arrow" points="972,114 988,114 988,136 996,136 980,152 964,136 972,136" />
+
+  <!-- ROW 2: Right -> Left (Identity & Request-Modify) -->
+  <rect class="box" x="860" y="160" width="240" height="86" rx="7" />
+  <text class="title" x="980" y="184">6–8. Profiles &amp; Auth</text>
+  <text class="sub" x="980" y="204">Access Profiles (1) → Auth</text>
+  <text class="sub" x="980" y="221">(LDAP/Local) → Profiles (2)</text>
+
+  <polygon class="arrow" points="854,197 832,197 832,190 816,203 832,216 832,209 854,209" />
+
+  <rect class="box" x="590" y="160" width="220" height="86" rx="7" />
+  <text class="title" x="700" y="186">9–10. Limits &amp; Upload</text>
+  <text class="sub" x="700" y="206">Speed Limits applied;</text>
+  <text class="sub" x="700" y="223">upload body held (unscanned)</text>
+
+  <polygon class="arrow" points="584,197 562,197 562,190 546,203 562,216 562,209 584,209" />
+
+  <rect class="box" x="300" y="160" width="240" height="86" rx="7" />
+  <text class="title" x="420" y="184">11. Request-Modify</text>
+  <text class="sub" x="420" y="204">Content modifier, External</text>
+  <text class="sub" x="420" y="221">apps, ICAP</text>
+  <rect class="stop" x="330" y="252" width="180" height="22" rx="4" />
+  <text class="stop-text" x="420" y="267">Module answers → STOP</text>
+
+  <polygon class="arrow" points="294,197 272,197 272,190 256,203 272,216 272,209 294,209" />
+
+  <rect class="box" x="20" y="160" width="230" height="86" rx="7" />
+  <text class="title" x="135" y="190">12. Access Profiles (3)</text>
+  <text class="sub" x="135" y="212">Pre-fork verdict</text>
+
+  <!-- Down Arrow Row 2 -> Row 3 -->
+  <polygon class="arrow" points="127,254 143,254 143,276 151,276 135,292 119,276 127,276" />
+
+  <!-- ROW 3: Protocol Fork (13) -->
+  <rect class="band" x="20" y="300" width="1080" height="170" rx="8" />
+  <text class="band-label" x="36" y="322">13. PROTOCOL FORK (ONE PATH ONLY)</text>
+
+  <!-- Fork 1: Web UI -->
+  <rect class="box-fork" x="36" y="336" width="320" height="118" rx="7" />
+  <text class="title" x="196" y="362">Web UI (vxsure.cfg)</text>
+  <text class="sub" x="196" y="384">Access restrictions gates console;</text>
+  <text class="sub" x="196" y="401">Access Profiles content policy skipped</text>
+  <rect class="stop" x="116" y="418" width="160" height="24" rx="4" />
+  <text class="stop-text" x="196" y="434">STOP: Console Served</text>
+
+  <!-- Fork 2: HTTPS CONNECT -->
+  <rect class="box-fork" x="380" y="336" width="360" height="118" rx="7" />
+  <text class="title" x="560" y="360">HTTPS (CONNECT)</text>
+  <text class="sub" x="560" y="380">CONNECT right + port range (No → STOP)</text>
+  <text class="sub" x="560" y="397">HTTPS Inspection decides:</text>
+  <rect class="loop" x="394" y="414" width="162" height="26" rx="4" />
+  <text class="stop-text" x="475" y="431">Decrypt → Loop to Step 2</text>
+  <rect class="stop" x="566" y="414" width="160" height="26" rx="4" />
+  <text class="stop-text" x="646" y="431">Opaque → STOP: Raw Relay</text>
+
+  <!-- Fork 3: HTTP -->
+  <rect class="box-fork" x="764" y="336" width="320" height="118" rx="7" />
+  <text class="title" x="924" y="360">HTTP</text>
+  <text class="sub" x="924" y="382">HTTP / Proxy / Transparent right</text>
+  <text class="sub" x="924" y="400">(No → STOP) • Redirect? (Yes → STOP: 302)</text>
+  <rect class="box-end" x="824" y="416" width="200" height="24" rx="4" />
+  <text class="stop-text" x="924" y="432">Continues to Step 14 ↓</text>
+
+  <!-- Down Arrow Row 3 -> Row 4 (HTTP continues) -->
+  <polygon class="arrow" points="916,476 932,476 932,498 940,498 924,514 908,498 916,498" />
+
+  <!-- ROW 4: Right -> Left (HTTP Inspection, Fetch & Response) -->
+  <rect class="box" x="860" y="522" width="240" height="106" rx="7" />
+  <text class="title" x="980" y="546">14. Upload Scan</text>
+  <text class="sub" x="980" y="566">If upload: App Sig, Req Types,</text>
+  <text class="sub" x="980" y="582">Profiles, ClamAV, SqScan,</text>
+  <text class="sub" x="980" y="598">Image analyzer, DLP</text>
+  <rect class="stop" x="900" y="634" width="160" height="22" rx="4" />
+  <text class="stop-text" x="980" y="649">Match → STOP: Templates</text>
+
+  <polygon class="arrow" points="854,569 832,569 832,562 816,575 832,588 832,581 854,581" />
+
+  <rect class="box" x="590" y="522" width="220" height="106" rx="7" />
+  <text class="title" x="700" y="546">15–17. Cache → DNSBL</text>
+  <text class="sub" x="700" y="566">Caching (hit skips fetch)</text>
+  <text class="sub" x="700" y="583">→ DNS Blacklist →</text>
+  <text class="sub" x="700" y="600">Proxy-loop &amp; Proxy chain</text>
+  <rect class="stop" x="615" y="634" width="170" height="22" rx="4" />
+  <text class="stop-text" x="700" y="649">DNSBL Block → STOP</text>
+
+  <polygon class="arrow" points="584,569 562,569 562,562 546,575 562,588 562,581 584,581" />
+
+  <rect class="box" x="300" y="522" width="240" height="106" rx="7" />
+  <text class="title" x="420" y="546">19–24. Headers &amp; Fetch</text>
+  <text class="sub" x="420" y="566">Header/Cookie/Privacy/Rewrite</text>
+  <text class="sub" x="420" y="583">→ Fetch (pooled/new) → Resp</text>
+  <text class="sub" x="420" y="600">Types, Profiles, Redirect, Prefetch</text>
+
+  <polygon class="arrow" points="294,569 272,569 272,562 256,575 272,588 272,581 294,581" />
+
+  <rect class="box-end" x="20" y="522" width="230" height="106" rx="7" />
+  <text class="title" x="135" y="546">25–26. Body &amp; Log</text>
+  <text class="sub" x="135" y="566">Streamed: basic Profiles only</text>
+  <text class="sub" x="135" y="583">Buffered: ClamAV, SqScan,</text>
+  <text class="sub" x="135" y="600">Image, Text, ICAP, External</text>
+  <rect class="stop" x="45" y="634" width="180" height="22" rx="4" />
+  <text class="stop-text" x="135" y="649">Match → STOP | Clear → Log</text>
+</svg>
