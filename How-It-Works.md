@@ -35,7 +35,58 @@ See [Operations](Operations) for `startup.ini` and service control, and [Config-
 
 Section names below are Web UI titles, in the order vxsure calls them. A request is either HTTPS or HTTP, never both in sequence; HTTPS only becomes an ordinary HTTP request internally if HTTPS Inspection decides to decrypt it. Web UI, HTTPS, and HTTP fork after the third Access Profiles check, and only the HTTP path rejoins the main flow; the CONNECT tail and FTP tail are separate endings described in the [step-by-step reference](#walk).
 
-![Request pipeline](images/request-pipeline.svg)
+```mermaid
+flowchart TD
+    N1["Network settings: accept the connection"] --> N2["Read the request headers"]
+    N2 --> N3["System configuration (background):<br/>timeouts, CONNECT ports, buffering policy"]
+    N3 --> N4{"Host check: unsafe, internal<br/>or malformed destination?"}
+    N4 -- "Unsafe" --> X1(["STOP: Templates blocks"])
+    N4 -- "Safe" --> N5{"Web UI request<br/>(vxsure.cfg)?"}
+    N5 -- "No" --> L["Time Profiler, Application Signatures,<br/>Request Types, Categorize Web-Sites, SSqore"]
+    N5 -- "Yes: skip those five" --> P1
+    L --> P1["Access Profiles: remembers Allow/Deny,<br/>no action yet"]
+    P1 --> AU["Authentication: LDAP directory or local system"]
+    AU --> P2["Access Profiles re-checked:<br/>verdict can change once identity is known"]
+    P2 --> SL["Speed Limits: bandwidth / connection caps"]
+    SL --> UP["Upload body (if any) held, not inspected yet"]
+    UP --> RM{"Request-modify stage:<br/>External applications, then ICAP<br/>answer the request directly?"}
+    RM -- "Yes" --> X2(["STOP: response sent as returned by the module"])
+    RM -- "No" --> P3["Access Profiles checked a third time"]
+    P3 --> FORK{"What is this request for?<br/>Web UI / HTTPS CONNECT / HTTP, one only"}
+    FORK -- "Web UI" --> W["Access restrictions gates who can reach the console;<br/>content policy does not apply"]
+    W --> X3(["STOP: served"])
+    FORK -- "HTTPS" --> H1{"Access restrictions: CONNECT right?<br/>System configuration: port in CONNECT range?"}
+    H1 -- "No" --> X4(["STOP: Templates"])
+    H1 -- "Yes" --> H2{"HTTPS Inspection decides"}
+    H2 -- "Decrypt" --> N2
+    H2 -- "Stay opaque" --> X5(["Raw relay, STOP (CONNECT tail)"])
+    FORK -- "HTTP" --> T1{"Access restrictions: HTTP, proxy<br/>or transparent rights?"}
+    T1 -- "No" --> X6(["STOP: Templates"])
+    T1 -- "Yes" --> RD{"Redirect match?"}
+    RD -- "Yes: 302" --> X7(["STOP"])
+    RD -- "No" --> UQ{"Upload present?"}
+    UQ -- "Yes" --> US["Application Signatures and Request Types run again,<br/>then Access Profiles, then Clam antivirus,<br/>SqScan, Image analyzer, DLP"]
+    US --> UM{"Match?"}
+    UM -- "Match" --> X8(["STOP: Templates (malware or DLP)"])
+    UM -- "Clear" --> CA
+    UQ -- "No" --> CA["Caching: serve from local copy if possible"]
+    CA --> DB{"DNS Blacklist"}
+    DB -- "Block" --> X9(["STOP: Templates"])
+    DB -- "Pass" --> PC["Proxy-loop check, then Proxy chain:<br/>upstream proxy or straight to destination"]
+    PC --> RH["Outgoing request headers:<br/>Header filter (first match), Cookie filter (last match),<br/>Elevated Privacy, Content modifier"]
+    RH --> FE["Fetch the response: pooled or new connection,<br/>proxy handshake if upstream, retry up to 3 times<br/>(a cache hit skips all of this)"]
+    FE --> RT["Response Types, then Access Profiles<br/>against the response headers"]
+    RT --> RR["Redirect: origin 301/302 can be rewritten"]
+    RR --> PF["Prefetching"]
+    PF --> SB{"Streamed, or fully downloaded first?"}
+    SB -- "Streamed" --> S1["Only a basic Access Profiles check runs;<br/>nothing else inspects this response"]
+    SB -- "Buffered" --> S2["Response Types, Access Profiles again against the real content;<br/>SqScan, Clam antivirus, Image analyzer,<br/>Text analyzer, ICAP, External applications"]
+    S2 --> S3{"Match?"}
+    S3 -- "Match" --> X10(["STOP: Templates"])
+    S3 -- "No match" --> SC["Sent to the client"]
+    S1 --> SC
+    SC --> LG["Request logged"]
+```
 
 > [!NOTE]
 > **Not shown on purpose:** [Subscription](Config-Subscription) is a licensing/entitlement check, not a configurable policy step. [Content Signatures](Config-Content-Signatures) and [Suggested Profiles](Config-Suggested-Profiles) exist as Web UI sections, but neither is wired into the live request path. [WCCP](Config-WCCP) governs how traffic reaches vxsure in the first place, not what happens once a request has arrived, and is known to be currently broken in this build; read that page before relying on it.

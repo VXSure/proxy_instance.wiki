@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" width="820" height="340" role="img" aria-label="VxSure Setup Order: Network settings, Access restrictions, Access Profiles, Everything else">
   <defs>
     <style>
-      .bg { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1.5; }
-      .box { fill: #0095d5; }
-      .badge { fill: #006a99; }
-      .badge-text { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
-      .title { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 700; text-anchor: middle; }
-      .sub { fill: #e8f7fd; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 400; text-anchor: middle; }
-      .arrow { fill: #a9cbe6; }
+      .bg { fill: #ffffff; stroke: #d0d7de; stroke-width: 1.5; }
+      .box { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1.5; }
+      .badge { fill: #eaecef; stroke: #d0d7de; stroke-width: 1; }
+      .badge-text { fill: #1f2328; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+      .title { fill: #1f2328; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 17px; font-weight: 700; text-anchor: middle; }
+      .sub { fill: #57606a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 400; text-anchor: middle; }
+      .arrow { fill: #6e7781; }
     </style>
   </defs>
 
