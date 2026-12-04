@@ -27,51 +27,174 @@ See [Operations](Operations) for `startup.ini` and service control, and [Config-
 > [!NOTE]
 > The order you configure sections in is **not** the order a live request passes through them. This is setup order:
 
-![Setup order](images/setup-order.svg)
+<table>
+  <tr>
+    <td align="center" width="44%"><strong><a href="Config-Network-Settings">1. Network settings</a></strong><br/><sub>where vxsure listens</sub></td>
+    <td align="center" width="12%"><strong>&rarr;</strong></td>
+    <td align="center" width="44%"><strong><a href="Config-Access-Restrictions">2. Access restrictions</a></strong><br/><sub>who may connect, login if required,<br/>HTTP vs HTTPS rights</sub></td>
+  </tr>
+  <tr>
+    <td></td>
+    <td></td>
+    <td align="center"><strong>&darr;</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><strong><a href="Configuration">4. Everything else</a></strong><br/><sub><a href="Config-HTTPS-Inspection">HTTPS Inspection</a>, <a href="HTTPS-Inspection-and-Security">scanners</a>,<br/><a href="Filtering-and-Privacy">cookie/header filters</a>, <a href="Config-Caching">Caching</a></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong><a href="Config-Access-Profiles">3. Access Profiles</a></strong><br/><sub>which sites and content to allow</sub></td>
+  </tr>
+</table>
 
 <a name="pipeline" />
 
 ## The request pipeline
 
-Section names below are Web UI titles, in the order vxsure calls them. A request is either HTTPS or HTTP, never both in sequence; HTTPS only becomes an ordinary HTTP request internally if HTTPS Inspection decides to decrypt it. Each call chain below shows one complete path without converging arrows, paired directly with what happens at each stage.
+Section names below are Web UI titles, in the order vxsure calls them. A request is either HTTPS or HTTP, never both in sequence; HTTPS only becomes an ordinary HTTP request internally if [HTTPS Inspection](Config-HTTPS-Inspection) decides to decrypt it. Each call chain below shows one complete path without converging arrows, paired directly with what happens at each stage.
+
+| Path | Labelling (Step 5) | Access Profiles Enforced? | Upload / Body Scanning? |
+|---|---|---|---|
+| **Web UI (`vxsure.cfg`)** | Skipped | Never enforced on console | None |
+| **HTTPS (`CONNECT`) — Opaque** | Yes | Pre-fork only (no response side) | None (raw byte relay) |
+| **HTTPS (`CONNECT`) — Decrypted** | Yes | Yes (enters HTTP path at Step 2) | Yes (same as HTTP) |
+| **HTTP — Buffered** | Yes | Yes (request + response) | Full upload + full body scan |
+| **HTTP — Streamed** | Yes | Yes (basic response check only) | Upload only (no body scan) |
+| **FTP** | Yes | Request side only (no response side) | Buffered download AV only |
 
 ### Call chain 1: Web UI request (`vxsure.cfg`)
 
-![Web UI call chain](images/pipeline-webui.svg)
+<table>
+  <tr>
+    <td align="center"><strong><a href="Config-Network-Settings">1. Network settings</a></strong><br/><sub>Accept TCP connection</sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong><a href="Config-System-Configuration">2&ndash;3. Headers &amp; Config</a></strong><br/><sub>Read headers; timeouts</sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>4. Host check (Web UI)</strong><br/><sub>Recognizes <code>vxsure.cfg</code></sub><br/><sub><em>Unsafe &rarr; STOP (<a href="Config-Templates">Templates</a>)</em></sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>5. Labelling skipped</strong><br/><sub>Time, App Sig, Req Types,<br/>Categorize, SSqore skipped</sub></td>
+  </tr>
+  <tr>
+    <td></td><td></td><td></td><td></td><td></td><td></td>
+    <td align="center"><strong>&darr;</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>13. Console served</strong><br/><sub><a href="Config-Access-Restrictions">Access restrictions</a> gates;<br/>content policy skipped<br/><em>STOP: Console Served</em></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong><a href="Config-Access-Profiles">12. Access Profiles (3)</a></strong><br/><sub>Pre-fork evaluation</sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>9&ndash;11. Limits &amp; Req-Modify</strong><br/><sub><a href="Config-Speed-Limits">Speed Limits</a>, <a href="Config-Content-Modifier">Content mod</a>,<br/><a href="Config-External-Applications">External</a>, <a href="Config-ICAP">ICAP</a><br/><em>Module answers &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>6&ndash;8. Profiles &amp; Auth</strong><br/><sub><a href="Config-Access-Profiles">Profiles (1)</a> &rarr; <a href="Access-and-Authentication">Auth</a> &rarr; <a href="Config-Access-Profiles">Profiles (2)</a></sub></td>
+  </tr>
+</table>
 
-When the host check (step 4) recognizes `vxsure.cfg`, vxsure skips all five labelling stages (Time Profiler, Application Signatures, Request Types, Categorize Web-Sites, SSqore) and serves the administration console at step 13. **Access Profiles content policy never applies to the console** — even if Access Profiles computed a Deny verdict, it is never enforced on this path so a mistaken rule can never lock you out. Who may reach the console *at all* is governed by **Access restrictions** (use its Interface / IP Address fields to restrict console access to a management network), and **Header filter** is bypassed for the console as well.
+When the host check (step 4) recognizes `vxsure.cfg`, vxsure skips all five labelling stages (Time Profiler, Application Signatures, Request Types, Categorize Web-Sites, SSqore) and serves the administration console at step 13. **Access Profiles content policy never applies to the console** — even if [Access Profiles](Config-Access-Profiles) computed a Deny verdict, it is never enforced on this path so a mistaken rule can never lock you out. Who may reach the console *at all* is governed by [Access restrictions](Config-Access-Restrictions) (use its Interface / IP Address fields to restrict console access to a management network), and [Header filter](Config-Header-Filter) is bypassed for the console as well.
 
 ### Call chain 2: HTTPS (`CONNECT`) — opaque vs. decrypted
 
-![HTTPS CONNECT call chain](images/pipeline-https.svg)
+<table>
+  <tr>
+    <td align="center"><strong><a href="Config-Network-Settings">1. Network settings</a></strong><br/><sub>Accept TCP connection</sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong><a href="Config-System-Configuration">2&ndash;3. Headers &amp; Config</a></strong><br/><sub>Read CONNECT; port range</sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>4. Host check</strong><br/><sub>Unsafe or malformed?</sub><br/><sub><em>Unsafe &rarr; STOP (<a href="Config-Templates">Templates</a>)</em></sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>5. Labelling</strong><br/><sub><a href="Config-Time-Profiler">Time</a>, <a href="Config-Application-Signatures">App Sig</a>, <a href="Config-Request-Types">Req Types</a>,<br/><a href="Config-Categorize-Web-Sites">Categorize</a>, <a href="Config-SSqore">SSqore</a></sub></td>
+  </tr>
+  <tr>
+    <td></td><td></td><td></td><td></td><td></td><td></td>
+    <td align="center"><strong>&darr;</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>13. <a href="Config-HTTPS-Inspection">CONNECT &amp; TLS</a></strong><br/><sub><a href="Config-Access-Restrictions">CONNECT right</a> + port range<br/><em>No right / port &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong><a href="Config-Access-Profiles">12. Access Profiles (3)</a></strong><br/><sub>Pre-fork evaluation</sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>9&ndash;11. Limits &amp; Req-Modify</strong><br/><sub><a href="Config-Speed-Limits">Speed Limits</a>, <a href="Config-Content-Modifier">Content mod</a>,<br/><a href="Config-External-Applications">External</a>, <a href="Config-ICAP">ICAP</a><br/><em>Module answers &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>6&ndash;8. Profiles &amp; Auth</strong><br/><sub><a href="Config-Access-Profiles">Profiles (1)</a> &rarr; <a href="Access-and-Authentication">Auth</a> &rarr; <a href="Config-Access-Profiles">Profiles (2)</a></sub></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><strong>Stay opaque:</strong> Raw byte relay (no content inspection) &rarr; <em>STOP</em></td>
+    <td></td>
+    <td colspan="3" align="center"><strong>Decrypt:</strong> TLS unwrapped &rarr; enters <a href="#call-chain-3-http-request-and-decrypted-https--request--fetch">Call chain 3 (HTTP Request)</a> from Step 2</td>
+  </tr>
+</table>
 
-For an HTTPS `CONNECT` request, **Access restrictions** must grant the **CONNECT requests** right, and **System configuration** checks that the target port is within the permitted CONNECT port range. **HTTPS Inspection** then decides between two outcomes:
+For an HTTPS `CONNECT` request, [Access restrictions](Config-Access-Restrictions) must grant the **CONNECT requests** right, and [System configuration](Config-System-Configuration) checks that the target port is within the permitted CONNECT port range. [HTTPS Inspection](Config-HTTPS-Inspection) then decides between two outcomes:
 - **Decrypt:** TLS is unwrapped and the inner HTTP request enters **Call chain 3 (HTTP request)** from step 2, where Access Profiles, filters, and scanners all apply.
 - **Stay opaque:** the connection becomes a raw, byte-for-byte relay between client and destination. Nothing past this point can see inside it — no header filter, no cookie filter, no response-side Access Profiles, and no scanning of any kind.
 
 ### Call chain 3: HTTP request (and decrypted HTTPS) — request & fetch
 
-![HTTP request call chain](images/pipeline-http-request.svg)
+<table>
+  <tr>
+    <td align="center"><strong>1&ndash;5. Entry &amp; Labelling</strong><br/><sub><a href="Config-Network-Settings">Network</a>, <a href="Config-System-Configuration">Config</a>, Host check,<br/><a href="Config-Time-Profiler">Time</a>, <a href="Config-Application-Signatures">App</a>, <a href="Config-Request-Types">Req</a>, <a href="Config-Categorize-Web-Sites">Cat</a>, <a href="Config-SSqore">SSqore</a><br/><em>Unsafe &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>6&ndash;12. Auth &amp; Req-Modify</strong><br/><sub><a href="Config-Access-Profiles">Profiles (1&ndash;3)</a>, <a href="Access-and-Authentication">Auth</a>, <a href="Config-Speed-Limits">Limits</a>,<br/><a href="Config-Content-Modifier">Content mod</a> / <a href="Config-External-Applications">Ext</a> / <a href="Config-ICAP">ICAP</a><br/><em>Module answers &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>13. HTTP &amp; <a href="Config-Redirect">Redirect</a></strong><br/><sub><a href="Config-Access-Restrictions">HTTP/Proxy/Transp right</a>;<br/>Redirect match?<br/><em>No right / 302 &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&rarr;</strong></td>
+    <td align="center"><strong>14. Upload Scan</strong><br/><sub>If upload: <a href="Config-Application-Signatures">App</a>/<a href="Config-Request-Types">Req</a>/<a href="Config-Access-Profiles">Profiles</a>,<br/><a href="Config-Clam-Antivirus">ClamAV</a>, <a href="Config-SqScan">SqScan</a>, <a href="Config-Image-Analyzer">Img</a>, <a href="Config-DLP">DLP</a><br/><em>Match &rarr; STOP</em></sub></td>
+  </tr>
+  <tr>
+    <td></td><td></td><td></td><td></td><td></td><td></td>
+    <td align="center"><strong>&darr;</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>20. Fetch Response</strong><br/><sub>Pooled/new connection,<br/>retry up to 3&times;</sub><br/><sub><em>Response &rarr; <a href="#buffering">Call chain 4</a></em></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>19. Outgoing Headers</strong><br/><sub><a href="Config-Header-Filter">Header</a>, <a href="Config-Cookie-Filter">Cookie</a>,<br/><a href="Config-Elevated-Privacy">Elevated Privacy</a>, <a href="Config-Content-Modifier">Rewrite</a></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>16&ndash;18. <a href="Config-DNS-Blacklist">DNSBL</a> &amp; <a href="Config-Proxy-Chain">Chain</a></strong><br/><sub>DNS Blacklist, loop check,<br/>Proxy chain (HTTP path)<br/><em>DNSBL Block &rarr; STOP</em></sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong><a href="Config-Caching">15. Caching</a></strong><br/><sub>Serve from local copy<br/>if available</sub><br/><sub><em>Cache hit &rarr; <a href="#buffering">Call chain 4</a></em></sub></td>
+  </tr>
+</table>
 
-An ordinary HTTP request (or a decrypted HTTPS request) runs through all five labelling stages (step 5), three **Access Profiles** evaluations interleaved with **Authentication** and **Request-Modify** (steps 6–12), and **HTTP / Proxy / Transparent** rights plus **Redirect** (step 13). If the request carries an upload body, step 14 inspects it before contacting the destination (**DLP** runs on uploads only). **Caching** (step 15) serves a local copy if available (jumping straight to **Call chain 4**); otherwise **DNS Blacklist**, proxy-loop check, **Proxy chain**, outgoing request headers (step 19), and pooled/retried fetch (step 20) run before **Call chain 4**. *(FTP follows a shorter tail: directory listings receive no scanning or Access Profiles checks, and downloaded files only pass through antivirus if buffered.)*
+An ordinary HTTP request (or a decrypted HTTPS request) runs through all five labelling stages (step 5), three [Access Profiles](Config-Access-Profiles) evaluations interleaved with [Authentication](Access-and-Authentication) and Request-Modify (steps 6–12), and HTTP / Proxy / Transparent rights plus [Redirect](Config-Redirect) (step 13). If the request carries an upload body, step 14 inspects it before contacting the destination ([DLP](Config-DLP) runs on uploads only). [Caching](Config-Caching) (step 15) serves a local copy if available (jumping straight to **Call chain 4**); otherwise [DNS Blacklist](Config-DNS-Blacklist), proxy-loop check, [Proxy chain](Config-Proxy-Chain), outgoing request headers (step 19), and pooled/retried fetch (step 20) run before **Call chain 4**. *(FTP follows a shorter tail: directory listings receive no scanning or Access Profiles checks, and downloaded files only pass through antivirus if buffered.)*
 
 <a name="buffering" />
 
 ### Call chain 4: HTTP response — buffered vs. streamed
 
-Whether the response body gets inspected at all depends on the compression/buffering decision made in **System configuration** (step 3).
+Whether the response body gets inspected at all depends on the compression/buffering decision made in [System configuration](Config-System-Configuration) (step 3).
 
 #### Buffered response (full inspection)
 
-![HTTP response buffered call chain](images/pipeline-http-response-buffered.svg)
+<table>
+  <tr>
+    <td align="center" width="44%"><strong>21&ndash;24. Response Headers</strong><br/><sub><a href="Config-Response-Types">Response Types</a>, <a href="Config-Access-Profiles">Access Profiles</a>,<br/><a href="Config-Redirect">Redirect (301/302)</a>, <a href="Config-Prefetching">Prefetching</a></sub></td>
+    <td align="center" width="12%"><strong>&rarr;</strong></td>
+    <td align="center" width="44%"><strong>25a. Real Content Check</strong><br/><sub><a href="Config-Response-Types">Response Types</a> &amp; <a href="Config-Access-Profiles">Access Profiles</a><br/>re-checked on downloaded body</sub></td>
+  </tr>
+  <tr>
+    <td></td>
+    <td></td>
+    <td align="center"><strong>&darr;</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>26. Deliver &amp; <a href="Logging-and-Diagnostics">Log</a></strong><br/><sub>Response sent to client<br/>and request logged</sub></td>
+    <td align="center"><strong>&larr;</strong></td>
+    <td align="center"><strong>25b. Full Body Scanners</strong><br/><sub><a href="Config-SqScan">SqScan</a>, <a href="Config-Clam-Antivirus">ClamAV</a>, <a href="Config-Image-Analyzer">Image analyzer</a>,<br/><a href="Config-Text-Analyzer">Text analyzer</a>, <a href="Config-ICAP">ICAP</a>, <a href="Config-External-Applications">External apps</a><br/><em>Match &rarr; STOP (<a href="Config-Templates">Templates</a>)</em></sub></td>
+  </tr>
+</table>
 
-When the response is fully downloaded first, **Response Types** and **Access Profiles** are both re-checked against the real, downloaded content type, and then **SqScan**, **Clam antivirus**, **Image analyzer**, **Text analyzer** (which adds up scores across every matching rule rather than stopping at the first), **ICAP**, and **External applications** all inspect the actual body. A match on any of these stops the request with a block page; otherwise the response is sent to the client and logged.
+When the response is fully downloaded first, [Response Types](Config-Response-Types) and [Access Profiles](Config-Access-Profiles) are both re-checked against the real, downloaded content type, and then [SqScan](Config-SqScan), [Clam antivirus](Config-Clam-Antivirus), [Image analyzer](Config-Image-Analyzer), [Text analyzer](Config-Text-Analyzer) (which adds up scores across every matching rule rather than stopping at the first), [ICAP](Config-ICAP), and [External applications](Config-External-Applications) all inspect the actual body. A match on any of these stops the request with a block page; otherwise the response is sent to the client and logged.
 
 #### Streamed response (no body scanning)
 
-![HTTP response streamed call chain](images/pipeline-http-response-streamed.svg)
+<table>
+  <tr>
+    <td align="center" width="30%"><strong>21&ndash;24. Response Headers</strong><br/><sub><a href="Config-Response-Types">Response Types</a>, <a href="Config-Access-Profiles">Access Profiles</a>,<br/><a href="Config-Redirect">Redirect (301/302)</a>, <a href="Config-Prefetching">Prefetching</a></sub></td>
+    <td align="center" width="5%"><strong>&rarr;</strong></td>
+    <td align="center" width="30%"><strong>25. Basic Profiles Only</strong><br/><sub><a href="Config-Access-Profiles">Access Profiles</a> basic check only;<br/>no AV, Image, Text, or ICAP scan</sub></td>
+    <td align="center" width="5%"><strong>&rarr;</strong></td>
+    <td align="center" width="30%"><strong>26. Deliver &amp; <a href="Logging-and-Diagnostics">Log</a></strong><br/><sub>Streamed to client<br/>and request logged</sub></td>
+  </tr>
+</table>
 
-When the response is streamed rather than buffered, only a basic **Access Profiles** check runs against it — nothing else inspects the body: no antivirus, no image analysis, no text/ICAP scan. If a large file downloads without ever being scanned, check whether it was streamed rather than buffered — this is expected behaviour for streamed responses, not a scanning failure.
+When the response is streamed rather than buffered, only a basic [Access Profiles](Config-Access-Profiles) check runs against it — nothing else inspects the body: no antivirus, no image analysis, no text/ICAP scan. If a large file downloads without ever being scanned, check whether it was streamed rather than buffered — this is expected behaviour for streamed responses, not a scanning failure.
 
 > [!NOTE]
 > **Not shown on purpose:** [Subscription](Config-Subscription) is a licensing/entitlement check, not a configurable policy step. [Content Signatures](Config-Content-Signatures) and [Suggested Profiles](Config-Suggested-Profiles) exist as Web UI sections, but neither is wired into the live request path. [WCCP](Config-WCCP) governs how traffic reaches vxsure in the first place, not what happens once a request has arrived, and is known to be currently broken in this build; read that page before relying on it.
@@ -96,33 +219,20 @@ Each section evaluates its entries in one of a few styles:
 
 ## Step-by-step reference
 
-#### Overview
+<details>
+<summary><strong>Expand full 26-step runtime reference (Steps 1&ndash;26)</strong></summary>
 
-vxsure sits between client browsers (or other HTTP/HTTPS/FTP clients) and the Internet, or an upstream proxy. Every connection is handled by a worker that processes one HTTP transaction at a time — or, for HTTPS, a CONNECT tunnel that may or may not get decrypted for inspection, depending on **HTTPS Inspection**.
-
-This page describes the order in which a live request actually moves through the Web UI sections — which check runs first, second, and so on, and what each stage's job is. It answers questions like "why did this request get blocked, and by which section?" and "why didn't my rule fire?"
-
-vxsure has two separate configuration layers:
-
-- **Web UI policy** — Access restrictions, Access Profiles, and every filter/scanner section covered by this documentation corpus. This is what an administrator edits day to day.
-- **Process-level tunables** — listener fallback behaviour, thread counts, log verbosity, TLS/sync settings, and similar. These are edited on the appliance itself, outside the Web UI, and are not covered here.
-
-> [!NOTE]
-> **The order you configure sections in is not the order a live request passes through them.** Set things up in this order — **Network settings** (where vxsure listens), then **Access restrictions** (who may connect at all, and with what rights), then **Access Profiles** (which sites and content are allowed) — and only then everything else (HTTPS Inspection, antivirus, filters, Caching), because each later stage depends on the people and labels the earlier ones establish. The step-by-step walk below is the *runtime* order, which loops back through some of these sections more than once per request — that repetition is normal, not a bug.
-
-#### How a request is processed — step by step
-
-A request is **either HTTPS or HTTP, never both in sequence** — HTTPS only becomes an ordinary HTTP request internally if HTTPS Inspection decides to decrypt it (step 15). The walk below is precisely sequential; a stage that blocks the request always stops everything after it.
+A request is **either HTTPS or HTTP, never both in sequence** — HTTPS only becomes an ordinary HTTP request internally if HTTPS Inspection decides to decrypt it (step 13). The walk below is precisely sequential; a stage that blocks the request always stops everything after it.
 
 1. **Network settings** accepts the incoming connection at the configured listen address and port. At this point vxsure has only accepted a TCP connection — it hasn't read the request itself yet.
 
 2. **The request headers are read.** If the client disconnects before sending a complete request, the connection is simply dropped here — there is nothing to inspect and nothing to log as a policy decision.
 
-3. **System configuration** applies in the background from this point on. It doesn't accept or reject a request on its own; it supplies settings later stages rely on — connection timeouts, which ports CONNECT tunnels are permitted to use (checked in step 16), and a compression/buffering setting that quietly decides whether a downloaded response will be fully buffered for inspection or streamed straight through. That buffering choice, made here, matters a great deal later (see the streamed-vs-buffered note in step 27).
+3. **System configuration** applies in the background from this point on. It doesn't accept or reject a request on its own; it supplies settings later stages rely on — connection timeouts, which ports CONNECT tunnels are permitted to use (checked in step 13), and a compression/buffering setting that quietly decides whether a downloaded response will be fully buffered for inspection or streamed straight through. That buffering choice, made here, matters a great deal later (see step 25).
 
 4. **Host check.** vxsure takes a first look at where the request is headed and blocks obviously unsafe, internal, or malformed destinations immediately — the connection is closed with a block page, and nothing below this step runs for that request. This same check also determines whether the request is actually addressed to the Web UI itself (the appliance's own configuration console) rather than an ordinary destination — which changes several of the steps that follow.
 
-5. **Time Profiler, Application Signatures, Request Types, Categorize Web-Sites, and SSqore all run — unless this is a Web UI request, in which case all five are skipped entirely** and the walk continues at step 10. For an ordinary site visit:
+5. **Time Profiler, Application Signatures, Request Types, Categorize Web-Sites, and SSqore all run — unless this is a Web UI request, in which case all five are skipped entirely** and the walk continues at step 6. For an ordinary site visit:
    - **Time Profiler** notes what time window the request falls in — day of week, time of day — so that Access Profiles entries restricted to certain hours can apply correctly.
    - **Application Signatures** works out what application is actually making the request (not just "a browser"), so policies aimed at a specific application can match it.
    - **Request Types** classifies the request itself — matching the domain and URL — and attaches the resulting labels for Access Profiles to use.
@@ -136,9 +246,9 @@ A request is **either HTTPS or HTTP, never both in sequence** — HTTPS only bec
 
 8. **Access Profiles is evaluated a second time**, now that the connection's identity and directory group memberships may be known. The verdict can change from step 6 once identity is known.
 
-9. **Speed Limits** can apply bandwidth and concurrent-connection caps here. This happens before Access restrictions has finished granting the connection's full set of rights (step 16) — worth knowing if a limit seems to take effect earlier than expected.
+9. **Speed Limits** can apply bandwidth and concurrent-connection caps here. This happens before Access restrictions has finished granting the connection's full set of rights (step 13) — worth knowing if a limit seems to take effect earlier than expected.
 
-10. If the request carries an upload body, it is held onto at this point — accepted from the client, but not yet inspected. Inspection happens later, in step 18.
+10. If the request carries an upload body, it is held onto at this point — accepted from the client, but not yet inspected. Inspection happens later, in step 14.
 
 11. **Request-modify stage.** Several checks run here, and any one of them can answer the request directly on its own, skipping everything below down to step 24:
     - **Content modifier** can rewrite the outgoing request's headers here (find/replace style rules), but it never answers a request by itself — it always lets the request continue afterward, rewritten or not.
@@ -202,6 +312,8 @@ A request is **either HTTPS or HTTP, never both in sequence** — HTTPS only bec
     - **If the response is fully downloaded first**, **Response Types** and **Access Profiles** are both re-checked against the real, downloaded content type, and then **SqScan**, **Clam antivirus**, **Image analyzer**, **Text analyzer**, **ICAP**, and **External applications** all get a chance to inspect the actual body — Text analyzer works differently from its neighbors here, adding up scores across every matching rule rather than stopping at the first one, so several mild matches together can block a page that no single one would have on its own. A match on any of these stops the request with a block page; otherwise the response is sent to the client.
 
 26. The request is logged.
+
+</details>
 
 #### Verified gaps and non-claims
 
