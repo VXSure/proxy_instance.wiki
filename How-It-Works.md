@@ -3,8 +3,8 @@
 1. <a href="#layers">Two configuration layers</a>
 1. <a href="#order">What to configure first</a>
 1. <a href="#pipeline">The request pipeline</a>
-1. <a href="#evaluation">First-match-wins versus cumulative evaluation</a>
 1. <a href="#buffering">Buffered versus streamed response inspection</a>
+1. <a href="#evaluation">First-match-wins versus cumulative evaluation</a>
 1. <a href="#walk">Step-by-step reference</a>
 
 <a name="layers" />
@@ -33,27 +33,45 @@ See [Operations](Operations) for `startup.ini` and service control, and [Config-
 
 ## The request pipeline
 
-Section names below are Web UI titles, in the order vxsure calls them. A request is either HTTPS or HTTP, never both in sequence; HTTPS only becomes an ordinary HTTP request internally if HTTPS Inspection decides to decrypt it. Web UI, HTTPS, and HTTP fork after the third Access Profiles check, and only the HTTP path rejoins the main flow; the CONNECT tail and FTP tail are separate endings described in the [step-by-step reference](#walk).
+Section names below are Web UI titles, in the order vxsure calls them. A request is either HTTPS or HTTP, never both in sequence; HTTPS only becomes an ordinary HTTP request internally if HTTPS Inspection decides to decrypt it. Each call chain below shows one complete path without converging arrows, paired directly with what happens at each stage.
 
 ### Call chain 1: Web UI request (`vxsure.cfg`)
 
 ![Web UI call chain](images/pipeline-webui.svg)
 
+When the host check (step 4) recognizes `vxsure.cfg`, vxsure skips all five labelling stages (Time Profiler, Application Signatures, Request Types, Categorize Web-Sites, SSqore) and serves the administration console at step 13. **Access Profiles content policy never applies to the console** — even if Access Profiles computed a Deny verdict, it is never enforced on this path so a mistaken rule can never lock you out. Who may reach the console *at all* is governed by **Access restrictions** (use its Interface / IP Address fields to restrict console access to a management network), and **Header filter** is bypassed for the console as well.
+
 ### Call chain 2: HTTPS (`CONNECT`) — opaque vs. decrypted
 
 ![HTTPS CONNECT call chain](images/pipeline-https.svg)
+
+For an HTTPS `CONNECT` request, **Access restrictions** must grant the **CONNECT requests** right, and **System configuration** checks that the target port is within the permitted CONNECT port range. **HTTPS Inspection** then decides between two outcomes:
+- **Decrypt:** TLS is unwrapped and the inner HTTP request enters **Call chain 3 (HTTP request)** from step 2, where Access Profiles, filters, and scanners all apply.
+- **Stay opaque:** the connection becomes a raw, byte-for-byte relay between client and destination. Nothing past this point can see inside it — no header filter, no cookie filter, no response-side Access Profiles, and no scanning of any kind.
 
 ### Call chain 3: HTTP request (and decrypted HTTPS) — request & fetch
 
 ![HTTP request call chain](images/pipeline-http-request.svg)
 
-### Call chain 4a: HTTP response — buffered
+An ordinary HTTP request (or a decrypted HTTPS request) runs through all five labelling stages (step 5), three **Access Profiles** evaluations interleaved with **Authentication** and **Request-Modify** (steps 6–12), and **HTTP / Proxy / Transparent** rights plus **Redirect** (step 13). If the request carries an upload body, step 14 inspects it before contacting the destination (**DLP** runs on uploads only). **Caching** (step 15) serves a local copy if available (jumping straight to **Call chain 4**); otherwise **DNS Blacklist**, proxy-loop check, **Proxy chain**, outgoing request headers (step 19), and pooled/retried fetch (step 20) run before **Call chain 4**. *(FTP follows a shorter tail: directory listings receive no scanning or Access Profiles checks, and downloaded files only pass through antivirus if buffered.)*
+
+<a name="buffering" />
+
+### Call chain 4: HTTP response — buffered vs. streamed
+
+Whether the response body gets inspected at all depends on the compression/buffering decision made in **System configuration** (step 3).
+
+#### Buffered response (full inspection)
 
 ![HTTP response buffered call chain](images/pipeline-http-response-buffered.svg)
 
-### Call chain 4b: HTTP response — streamed
+When the response is fully downloaded first, **Response Types** and **Access Profiles** are both re-checked against the real, downloaded content type, and then **SqScan**, **Clam antivirus**, **Image analyzer**, **Text analyzer** (which adds up scores across every matching rule rather than stopping at the first), **ICAP**, and **External applications** all inspect the actual body. A match on any of these stops the request with a block page; otherwise the response is sent to the client and logged.
+
+#### Streamed response (no body scanning)
 
 ![HTTP response streamed call chain](images/pipeline-http-response-streamed.svg)
+
+When the response is streamed rather than buffered, only a basic **Access Profiles** check runs against it — nothing else inspects the body: no antivirus, no image analysis, no text/ICAP scan. If a large file downloads without ever being scanned, check whether it was streamed rather than buffered — this is expected behaviour for streamed responses, not a scanning failure.
 
 > [!NOTE]
 > **Not shown on purpose:** [Subscription](Config-Subscription) is a licensing/entitlement check, not a configurable policy step. [Content Signatures](Config-Content-Signatures) and [Suggested Profiles](Config-Suggested-Profiles) exist as Web UI sections, but neither is wired into the live request path. [WCCP](Config-WCCP) governs how traffic reaches vxsure in the first place, not what happens once a request has arrived, and is known to be currently broken in this build; read that page before relying on it.
@@ -73,18 +91,6 @@ Each section evaluates its entries in one of a few styles:
 | **Groups** | Menu groups (Accelerators, Real time content security) contain child sections only and have no policy lists of their own |
 
 **Bypass:** Access restrictions entries can grant **Bypass** for Header filter, Cookie filter, Redirect, Content modifier, Proxy chain, Text analyzer, DNS Blacklist, antivirus, ICAP, and DLP, which skips those modules for matching clients. This is separate from the Access Profiles temporary bypass cookie (**Allow bypassing**).
-
-<a name="buffering" />
-
-## Buffered versus streamed response inspection
-
-The compression/buffering setting in [System configuration](Config-System-Configuration) decides whether a downloaded response is fully buffered for inspection or streamed straight through. From the request walk:
-
-25. Whether the response body gets inspected at all now depends entirely on the buffering decision made back in step 3:
-    - **If the response is streamed** rather than fully downloaded, only a basic Access Profiles check runs against it — nothing else inspects it: no antivirus, no image analysis, nothing. This is worth testing directly if scan coverage matters to you (try downloading something large) — it is easy to assume every download gets scanned when a streamed one simply doesn't.
-    - **If the response is fully downloaded first**, **Response Types** and **Access Profiles** are both re-checked against the real, downloaded content type, and then **SqScan**, **Clam antivirus**, **Image analyzer**, **Text analyzer**, **ICAP**, and **External applications** all get a chance to inspect the actual body — Text analyzer works differently from its neighbors here, adding up scores across every matching rule rather than stopping at the first one, so several mild matches together can block a page that no single one would have on its own. A match on any of these stops the request with a block page; otherwise the response is sent to the client.
-
-3. If a large file downloads without ever being scanned, check whether it was streamed rather than buffered (step 25) — this is expected behavior for streamed responses, not a scanning failure.
 
 <a name="walk" />
 
